@@ -543,10 +543,14 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .seg-n { color: var(--muted); font-weight: 400; font-size: 12px; }
 .u-name { font-weight: 500; font-size: 15px; }
 .users-tbl tr.inactive .u-name { text-decoration: line-through; color: var(--muted-2); }
+.users-tbl .u-del { margin-top: 6px; padding: 3px 10px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.users-tbl .u-del .ic { width: 14px; height: 14px; }
 @media (max-width: 760px) {
   .seg { width: 100%; } .seg-btn { flex: 1; padding: 7px 4px; }
   .users-tbl th.c { font-size: 10px; white-space: normal; padding: 6px 2px; }
   .users-tbl td.c { padding: 8px 2px; }
+  .users-tbl .u-del { padding: 2px 6px; font-size: 11px; min-width: 0; }
+  .users-tbl .u-del .ic { display: none; }
   .rep-bar .rep-q { max-width: none; }
 }
 @media (max-width: 760px) { .toolbar #proj-q, .toolbar #user-q { flex: 1 1 100%; } }

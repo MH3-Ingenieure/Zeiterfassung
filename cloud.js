@@ -330,8 +330,11 @@ const Cloud = (() => {
       if (!l) {
         try { l = await createList(site.id, def.name, def.cols); }
         catch (e) {
-          if (e.status === 403 && OPTIONAL.has(k)) continue;
-          if (e.status === 403) throw new Error(lists.length
+          // Die Liste kann schon da sein, ohne dass dieses Konto sie sehen darf (Stundensätze: nur Administrator und Buchhaltung).
+          // SharePoint meldet dann nicht „kein Zugriff“, sondern „Name already exists“.
+          const denied = e.status === 403 || e.status === 409 || /already exists|bereits vorhanden/i.test(e.message);
+          if (denied && OPTIONAL.has(k)) continue;
+          if (denied) throw new Error(lists.length
             ? `Kein Zugriff auf „${def.name}“. Ihr Konto ist (noch) nicht für die Zeiterfassung freigeschaltet – bitte an einen Administrator wenden.`
             : 'Kein Zugriff: Ihr Konto ist (noch) nicht für die Zeiterfassung freigeschaltet – bitte an einen Administrator wenden.');
           throw e;
@@ -688,6 +691,16 @@ const Cloud = (() => {
       };
       await setGroup(owners.Id, r => r.active && r.roles.includes('admin'));
       await setGroup(visitors.Id, r => r.active);
+      // Gelöschte Benutzer aus beiden Gruppen nehmen; ihre Rechte an den einzelnen Listen entfallen im nächsten Schritt von selbst
+      const gone = (S.sync.removed || []).filter(x => !(S.roles || []).some(r => r.id === x.id));
+      for (const x of gone) {
+        let id;
+        try { id = await spId(x); } catch { continue; } // Konto gibt es in Microsoft 365 nicht mehr
+        if (x.id === S.sync.userId) continue;
+        for (const gid of [owners.Id, visitors.Id]) {
+          if ((await members(gid)).has(id)) await sp(`web/sitegroups(${gid})/users/removebyid(${id})`, { method: 'POST' });
+        }
+      }
 
       // 4) Rechte je Liste
       const act = all.filter(r => r.active && !r.roles.includes('admin')); // Administratoren über die Besitzergruppe
@@ -714,6 +727,7 @@ const Cloud = (() => {
       ].filter(l => l.id);
       for (const l of lists) await applyListPerms(l, owners.Id);
 
+      S.sync.removed = (S.sync.removed || []).filter(x => !gone.includes(x) && !(S.roles || []).some(r => r.id === x.id)); // erledigt
       S.sync.permApplied = permSignature(); S.sync.permV = PERM_VERSION; S.sync.permAt = Date.now(); persist();
     } catch (e) {
       console.error(e);
@@ -879,8 +893,17 @@ const Cloud = (() => {
       </div></div></div>`;
   }
 
+  // Gelöschten Benutzer merken, bis der Rechteabgleich ihn aus den SharePoint-Gruppen entfernt hat
+  function userRemoved(u) {
+    if (!enabled || !u?.id) return;
+    ensureSync();
+    S.sync.removed = [...(S.sync.removed || []).filter(x => x.id !== u.id), { id: u.id, upn: u.upn || '', name: u.name || '' }];
+    persist();
+  }
+
   return {
     enabled, init, sync, changed, login, logout, teamEntries, settingsHTML, searchUsers, myRole, ROLE_NAMES,
+    userRemoved,
     signedIn: () => enabled && !!account,
     inTeams: () => teamsMode,
     repaint: () => paint(),

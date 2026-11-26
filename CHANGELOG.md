@@ -1,11 +1,20 @@
 # Zeiterfassung – Änderungsprotokoll
 
-Aktuelles Release: **1.20.3** vom 14.11.2026
+Aktuelles Release: **1.21.0** vom 26.11.2026
 
 Nummerierung: *Hauptversion.Funktion.Korrektur*. Neue Funktionen erhöhen die mittlere Zahl, reine Korrekturen die letzte.
 Die gleiche Liste ist in der App unter **Einstellungen → Über diese App → Änderungsprotokoll anzeigen** zu sehen (Quelle: `version.js`).
 
 ---
+
+## 1.21.0 – 26.11.2026 – Benutzer löschen
+- Benutzer & Rollen: Knopf „Löschen“ je Person (nicht für das eigene Konto) mit Rückfrage; entfernt die Person aus `ZE_Rollen`, allen Projektteams und der Projektleitung. Zeiten bleiben erhalten.
+- Rechteabgleich nimmt gelöschte Benutzer zusätzlich aus der Besitzer- und der Besuchergruppe der Website (`S.sync.removed`).
+- Geänderte Dateien: `app.js`, `cloud.js`, `help.js`, `styles.css`, `version.js`, `sw.js`, `CHANGELOG.md`
+
+## 1.20.4 – 26.11.2026 – Synchronisation für Projektleiter und Mitarbeiter repariert
+- Fehler: `ensureLists` wollte Listen, die das Konto nicht sehen darf (`ZE_Stundensaetze` ohne Rolle Administrator/Buchhaltung), neu anlegen. SharePoint antwortet dann mit „Name already exists“ (409) statt 403 → ganze Synchronisation abgebrochen. Jetzt werden solche optionalen Listen übersprungen.
+- Geänderte Dateien: `cloud.js`, `version.js`, `sw.js`, `CHANGELOG.md`
 
 ## 1.20.3 – 14.11.2026 – Projektnummer wird zuverlässig gespeichert
 - Fehler: Speichern im Projektdialog (und im Team-Dialog) wirkte auf ein veraltetes Projektobjekt, wenn der Hintergrund-Abgleich (`applyRecords('projects')`) das Projekt seit dem Öffnen ersetzt hatte → Toast „gespeichert“, aber keine Änderung. Jetzt wird beim Speichern das aktuelle Projekt nachgeschlagen, und der Abgleich aktualisiert vorhandene Projektobjekte an Ort und Stelle.

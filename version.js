@@ -5,10 +5,23 @@
    CHANGELOG.md und den Cache-Namen in sw.js mitziehen.
    Nummerierung: Hauptversion.Funktion.Korrektur (z. B. 1.9.1)
    ===================================================================== */
-const APP_VERSION = '1.20.3';
-const APP_RELEASE_DATE = '14.11.2026';
+const APP_VERSION = '1.21.0';
+const APP_RELEASE_DATE = '26.11.2026';
 
 const CHANGELOG = [
+  {
+    v: '1.21.0', date: '26.11.2026', title: 'Benutzer löschen', items: [
+      'Unter „Benutzer & Rollen“ kann der Administrator Personen jetzt auch löschen (Knopf „Löschen“ unter dem Namen). Vorher kommt eine Rückfrage.',
+      'Die Person wird aus der Benutzerliste und aus allen Projektteams entfernt, ihre Rechte in SharePoint werden beim nächsten Abgleich entzogen. Erfasste Zeiten bleiben erhalten und erscheinen weiter in den Berichten.',
+      'Sich selbst kann man nicht löschen.'
+    ]
+  },
+  {
+    v: '1.20.4', date: '26.11.2026', title: 'Synchronisation für Projektleiter und Mitarbeiter repariert', items: [
+      'Behoben: Bei Benutzern ohne die Rolle Administrator oder Buchhaltung konnte die Synchronisation mit „Fehler – Name already exists“ abbrechen. Dann fehlten Projekte und Änderungen kamen nicht an.',
+      'Ursache: Die für diese Benutzer unsichtbare Stundensatz-Liste sollte neu angelegt werden. Sie wird jetzt übersprungen.'
+    ]
+  },
   {
     v: '1.20.3', date: '14.11.2026', title: 'Projektnummer wird zuverlässig gespeichert', items: [
       'Behoben: Bei manchen Projekten wurde die Projektnummer (oder eine andere Änderung) nicht übernommen, obwohl „Projekt gespeichert“ erschien. Ursache: Während der Dialog offen war, hatte der automatische Abgleich mit SharePoint das Projekt ersetzt, und die Änderung ging ins Leere.',

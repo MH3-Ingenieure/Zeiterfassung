@@ -168,6 +168,7 @@ const HELP = [
       <li>Rollen per Häkchen: <b>Administrator</b> (alles, ordnet Projektleiter zu), <b>Projektleiter</b> (seine Projekte, ordnet Mitarbeiter zu, Team-Auswertung ohne Beträge), <b>Mitarbeiter</b> (zugeordnete Projekte, eigene Zeiten), <b>Buchhaltung</b> (legt Projekte an, sieht alles mit Beträgen).</li>
       <li>Die App setzt die Rechte in SharePoint automatisch; oben steht dann „Rechte aktuell“. Sofort anstoßen mit <b>„Rechte jetzt abgleichen“</b>.</li>
       <li><b>Austritt:</b> „Aktiv“ abwählen – der Zugriff wird entzogen, die Zeiten bleiben erhalten. Bei Projektleitern einen Nachfolger im Projekt eintragen.</li>
+      <li><b>Löschen:</b> Unter dem Namen auf <b>Löschen</b> tippen. Die Person verschwindet aus der Liste und aus allen Projektteams; ihre erfassten Zeiten bleiben in den Berichten erhalten. Sich selbst kann man nicht löschen.</li>
     </ol>
     <p>Es muss immer mindestens einen Administrator geben. Wer selbst Zeiten erfasst, braucht „Mitarbeiter“ (Projektleiter können immer erfassen).</p>`
   },

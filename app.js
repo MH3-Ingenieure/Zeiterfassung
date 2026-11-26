@@ -1642,6 +1642,7 @@ function viewUsers() {
         <li><b>Mitarbeiter:</b> sieht nur Projekte, denen er zugeordnet ist; erfasst eigene Zeiten und sieht nur diese; keine Stundensätze und Beträge.</li>
         <li><b>Buchhaltung:</b> legt Projekte und Kunden an und pflegt Stundensätze; sieht alle Projekte und alle Zeiten mit Beträgen.</li>
         <li><b>Aktiv</b> abwählen, wenn jemand ausscheidet: Zugriff wird entzogen, erfasste Zeiten bleiben erhalten.</li>
+        <li><b>Löschen</b> entfernt die Person ganz aus der Liste und aus allen Projektteams, z. B. wenn sie versehentlich angelegt wurde. Erfasste Zeiten bleiben auch dann erhalten.</li>
       </ul>
       <p class="muted" style="margin-bottom:0">Eine Person kann mehrere Rollen haben. Wer selbst Zeiten erfasst, braucht zusätzlich „Mitarbeiter“ (Projektleiter können immer erfassen).</p>
     </div></div>
@@ -1657,7 +1658,8 @@ function usersTableHTML(users = [...S.roles].sort(byName)) {
   return `<div class="tbl-wrap"><table class="tbl users-tbl">
     <thead><tr><th>Name</th>${ROLE_KEYS.map(([, t]) => `<th class="c">${t}</th>`).join('')}<th class="c">Aktiv</th></tr></thead>
     <tbody>${list.map(u => `<tr class="${u.active ? '' : 'inactive'}">
-      <td><div class="u-name">${esc(u.name)}</div><div class="muted small">${esc(u.upn)}</div></td>
+      <td><div class="u-name">${esc(u.name)}</div><div class="muted small">${esc(u.upn)}</div>
+        ${u.id === meId() ? '' : `<button class="btn danger-ghost small u-del" data-action="user-del" data-id="${u.id}" aria-label="${esc(u.name)} löschen">${ic('trash')} Löschen</button>`}</td>
       ${ROLE_KEYS.map(([k, t]) => `<td class="c"><input type="checkbox" aria-label="${t}" data-change="role" data-id="${u.id}" data-role="${k}" ${u.roles.includes(k) ? 'checked' : ''}></td>`).join('')}
       <td class="c"><input type="checkbox" aria-label="Aktiv" data-change="role-active" data-id="${u.id}" ${u.active ? 'checked' : ''}></td></tr>`).join('')}</tbody>
   </table></div>`;
@@ -1759,6 +1761,26 @@ function setActive(id, on) {
   if (!u) return;
   if (!on && id === meId()) { toast('Sie können sich nicht selbst deaktivieren'); return render(); }
   u.active = on; save(); render();
+}
+// Benutzer ganz entfernen (nur Administratoren). Erfasste Zeiten bleiben in SharePoint und in den Berichten.
+function removeUser(id) {
+  const u = S.roles.find(r => r.id === id);
+  if (!u || !role().admin) return;
+  if (id === meId()) return toast('Sie können sich nicht selbst löschen');
+  const leads = S.projects.filter(p => p.leadId === id);
+  const msg = [`„${u.name}“ aus der Zeiterfassung löschen?`, '',
+    '• Die Person wird aus der Benutzerliste und aus allen Projektteams entfernt.',
+    '• Bereits erfasste Zeiten bleiben erhalten und erscheinen weiter in den Berichten.',
+    ...(u.roles.includes('admin') ? ['• Achtung: Diese Person ist Administrator.'] : []),
+    ...(leads.length ? [`• Achtung: Projektleiter bei ${leads.map(p => p.name).join(', ')}. Dort danach bitte eine neue Projektleitung eintragen.`] : [])].join('\n');
+  if (!confirm(msg)) return;
+  S.roles = S.roles.filter(r => r.id !== id);
+  S.projects.forEach(p => {
+    if (p.memberIds?.includes(id)) p.memberIds = p.memberIds.filter(x => x !== id);
+    if (p.leadId === id) { p.leadId = null; p.leadName = ''; }
+  });
+  window.Cloud?.userRemoved?.(u); // Rechte in SharePoint beim nächsten Abgleich entziehen
+  save(); render(); toast(`${u.name} gelöscht`);
 }
 function openUserAdd() {
   openModal(`<h2>Benutzer hinzufügen</h2>
@@ -1967,6 +1989,7 @@ const ACTIONS = {
     save(); render();
   },
   'user-add': () => openUserAdd(),
+  'user-del': el => removeUser(el.dataset.id),
   'edit-team': el => openTeamModal(el.dataset.id),
   'preview-end': () => setPreview(null),
   'changelog': () => openChangelog(),
