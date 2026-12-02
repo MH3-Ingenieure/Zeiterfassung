@@ -316,6 +316,10 @@ code { background: var(--surface-2); border: 1px solid var(--border); border-rad
 .md-dur { color: var(--muted-2); }
 .md-dur b { color: var(--text); font-variant-numeric: tabular-nums; }
 .modal-actions { display: flex; gap: 8px; align-items: center; margin-top: 20px; }
+/* Rückfrage (ask): über allen anderen Fenstern und Menüs */
+.confirm-root .modal-backdrop { z-index: 75; }
+.confirm-modal { width: min(440px, 100%); }
+.confirm-text { margin: 0; white-space: pre-line; line-height: 1.5; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw input { display: none; }
 .sw i { display: block; width: 26px; height: 26px; border-radius: 50%; background: var(--c); cursor: pointer; border: 3px solid transparent; box-shadow: 0 0 0 1px var(--border); }

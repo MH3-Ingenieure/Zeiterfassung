@@ -212,7 +212,7 @@ const Cloud = (() => {
     else pca.loginRedirect({ scopes: SCOPES, extraScopesToConsent: spScopes(), prompt: 'select_account' });
   }
   async function logout() {
-    if (!confirm('Abmelden? Noch nicht übertragene Änderungen gehen dabei verloren.')) return;
+    if (!(await window.ask('Abmelden? Noch nicht übertragene Änderungen gehen dabei verloren.', { ok: 'Abmelden', danger: true }))) return;
     const a = account;
     S = defaultState(); persist();
     if (teamsMode) { await pca.clearCache?.(); location.reload(); return; }

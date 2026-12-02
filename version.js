@@ -5,10 +5,17 @@
    CHANGELOG.md und den Cache-Namen in sw.js mitziehen.
    Nummerierung: Hauptversion.Funktion.Korrektur (z. B. 1.9.1)
    ===================================================================== */
-const APP_VERSION = '1.21.0';
-const APP_RELEASE_DATE = '26.11.2026';
+const APP_VERSION = '1.21.1';
+const APP_RELEASE_DATE = '02.12.2026';
 
 const CHANGELOG = [
+  {
+    v: '1.21.1', date: '02.12.2026', title: 'Abschließen und Löschen von Projekten funktioniert überall', items: [
+      'Behoben: Bei manchen Browsern und in Teams passierte beim Klick auf „Abschließen“ oder „Löschen“ eines Projekts nichts, weil die Rückfrage vom Browser unterdrückt wurde.',
+      'Die Rückfragen erscheinen jetzt als eigenes Fenster in der App (Abbrechen / Bestätigen). Das gilt auch für Löschen von Benutzern, Kunden, Tags, Funktionen und Berichten sowie für Abmelden.',
+      'Zusätzlich abgesichert: Wird ein Projekt während der Rückfrage durch den Abgleich aktualisiert, wirkt Abschließen und Löschen trotzdem.'
+    ]
+  },
   {
     v: '1.21.0', date: '26.11.2026', title: 'Benutzer löschen', items: [
       'Unter „Benutzer & Rollen“ kann der Administrator Personen jetzt auch löschen (Knopf „Löschen“ unter dem Namen). Vorher kommt eine Rückfrage.',

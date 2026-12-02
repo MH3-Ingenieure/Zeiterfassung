@@ -1,11 +1,16 @@
 # Zeiterfassung – Änderungsprotokoll
 
-Aktuelles Release: **1.21.0** vom 26.11.2026
+Aktuelles Release: **1.21.1** vom 02.12.2026
 
 Nummerierung: *Hauptversion.Funktion.Korrektur*. Neue Funktionen erhöhen die mittlere Zahl, reine Korrekturen die letzte.
 Die gleiche Liste ist in der App unter **Einstellungen → Über diese App → Änderungsprotokoll anzeigen** zu sehen (Quelle: `version.js`).
 
 ---
+
+## 1.21.1 – 02.12.2026 – Abschließen und Löschen von Projekten funktioniert überall
+- Fehler: `window.confirm` wird von manchen Browsern unterdrückt und in Teams blockiert → Klick auf „Abschließen“/„Löschen“ ohne Wirkung. Neue Funktion `ask()` (eigenes Fenster, liegt über anderen Dialogen) ersetzt alle `confirm()`-Aufrufe in `app.js` und `cloud.js`.
+- Abschließen/Löschen von Projekten arbeiten nach der Rückfrage mit dem aktuellen Projekt (per ID), falls der Abgleich das Objekt inzwischen ersetzt hat.
+- Geänderte Dateien: `app.js`, `cloud.js`, `styles.css`, `version.js`, `sw.js`, `CHANGELOG.md` (zusammen mit 1.21.0 auch `help.js`)
 
 ## 1.21.0 – 26.11.2026 – Benutzer löschen
 - Benutzer & Rollen: Knopf „Löschen“ je Person (nicht für das eigene Konto) mit Rückfrage; entfernt die Person aus `ZE_Rollen`, allen Projektteams und der Projektleitung. Zeiten bleiben erhalten.

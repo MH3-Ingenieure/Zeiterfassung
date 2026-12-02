@@ -483,11 +483,11 @@ function stopTimer(silent) {
   save();
   if (!silent) { render(); toast(`Eintrag gespeichert (${fmtClock(dur(e))})`); }
 }
-function addManual() {
+async function addManual() {
   const [s, e] = manualTimes();
   if (s == null) return toast('Bitte Beginn, Ende und Datum angeben');
   const d = UI.draft;
-  if (!d.projectId && visibleProjects().some(p => !p.archived) && !confirm('Kein Projekt gewählt. Eintrag trotzdem ohne Projekt speichern?')) return;
+  if (!d.projectId && visibleProjects().some(p => !p.archived) && !(await ask('Kein Projekt gewählt. Eintrag trotzdem ohne Projekt speichern?', { ok: 'Ohne Projekt speichern' }))) return;
   fixFunc(d);
   entryStore().push({ id: uid(), description: d.description.trim(), projectId: d.projectId, tagIds: [...d.tagIds], billable: d.billable, funcId: d.billable ? d.funcId : '', start: s, end: e });
   // Projekt und Funktion bleiben für den nächsten Eintrag gewählt; Kommentar, Tags und Ende werden geleert
@@ -550,6 +550,25 @@ function openModal(html, mount) {
 function closeModal() {
   const f = UI.onModalClose; UI.onModalClose = null; try { f?.(); } catch { } // z. B. laufende Aufnahme beenden
   $('#modal-root').innerHTML = ''; UI.modalDraft = null;
+}
+// Rückfrage als eigenes Fenster (Ersatz für window.confirm). Der Browser unterdrückt confirm() teils (z. B. nach „weitere Dialoge
+// verhindern“) und Teams blockiert es ganz – dann „passiert nichts“ beim Klick. Liegt über anderen Dialogen, ohne sie zu schließen.
+function ask(message, { ok = 'OK', danger = false } = {}) {
+  return new Promise(resolve => {
+    const root = document.createElement('div');
+    root.className = 'confirm-root';
+    root.innerHTML = `<div class="modal-backdrop"><div class="modal confirm-modal" role="alertdialog" aria-modal="true"><p class="confirm-text">${esc(message)}</p>
+      <div class="modal-actions"><span class="grow"></span><button class="btn ghost" data-r="0">Abbrechen</button><button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(ok)}</button></div></div></div>`;
+    document.body.appendChild(root);
+    const key = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); done(false); } };
+    const done = v => { document.removeEventListener('keydown', key, true); root.remove(); resolve(v); };
+    document.addEventListener('keydown', key, true);
+    root.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-r]');
+      if (b) done(b.dataset.r === '1'); else if (ev.target.classList.contains('modal-backdrop')) done(false);
+    });
+    root.querySelector(danger ? '[data-r="0"]' : '[data-r="1"]').focus();
+  });
 }
 
 function openProjectPicker(anchor, target) {
@@ -1118,12 +1137,12 @@ function openSaveReport() {
     <p class="form-error" id="rs-err" hidden></p>
     <div class="modal-actions"><span class="grow"></span><button class="btn ghost" data-action="close-modal">Abbrechen</button><button class="btn primary" id="rs-save">Speichern</button></div>`, m => {
     const name = $('#rs-name', m); name.focus(); name.select();
-    const go = () => {
+    const go = async () => {
       const n = name.value.trim(), shared = !!$('#rs-shared', m)?.checked;
       if (!n) { $('#rs-err', m).textContent = 'Bitte einen Namen eingeben.'; $('#rs-err', m).hidden = false; return; }
       S.reports = S.reports || [];
       const same = S.reports.find(r => r.ownerId === repOwner() && r.name.toLowerCase() === n.toLowerCase());
-      if (same && !confirm(`Es gibt schon einen Bericht „${same.name}“. Überschreiben?`)) return;
+      if (same && !(await ask(`Es gibt schon einen Bericht „${same.name}“. Überschreiben?`, { ok: 'Überschreiben' }))) return;
       const rec = { id: same?.id || uid(), name: n, ownerId: repOwner(), ownerName: S.settings.userName || '', shared, data: repData() };
       if (same) Object.assign(same, rec); else S.reports.push(rec);
       save(); closeModal(); render(); toast(`Bericht „${n}“ gespeichert`);
@@ -1150,9 +1169,9 @@ function openManageReports() {
       if (ev.target.closest('.rm-shared')) r.shared = ev.target.checked;
       save(); render();
     });
-    m.addEventListener('click', ev => {
+    m.addEventListener('click', async ev => {
       const b = ev.target.closest('.rm-del'); if (!b) return;
-      const r = rec(b); if (!r || !confirm(`Bericht „${r.name}“ löschen?`)) return;
+      const r = rec(b); if (!r || !(await ask(`Bericht „${r.name}“ löschen?`, { ok: 'Löschen', danger: true }))) return;
       S.reports = S.reports.filter(x => x !== r); save(); render(); draw(m);
     });
   });
@@ -1747,12 +1766,12 @@ async function downloadTeamsPackage() {
   } catch (e) { toast('Paket konnte nicht erstellt werden: ' + e.message); }
 }
 
-function setRole(id, key, on) {
+async function setRole(id, key, on) {
   const u = S.roles.find(r => r.id === id);
   if (!u) return;
   const admins = S.roles.filter(r => r.active && r.roles.includes('admin'));
   if (key === 'admin' && !on && admins.length === 1 && admins[0].id === id) { toast('Es muss mindestens einen Administrator geben'); return render(); }
-  if (key === 'admin' && !on && id === meId() && !confirm('Sich selbst die Administrator-Rolle entziehen? Danach haben Sie keinen Zugriff mehr auf diese Seite.')) return render();
+  if (key === 'admin' && !on && id === meId() && !(await ask('Sich selbst die Administrator-Rolle entziehen? Danach haben Sie keinen Zugriff mehr auf diese Seite.', { ok: 'Entziehen', danger: true }))) return render();
   u.roles = on ? [...new Set([...u.roles, key])] : u.roles.filter(r => r !== key);
   save(); render();
 }
@@ -1763,7 +1782,7 @@ function setActive(id, on) {
   u.active = on; save(); render();
 }
 // Benutzer ganz entfernen (nur Administratoren). Erfasste Zeiten bleiben in SharePoint und in den Berichten.
-function removeUser(id) {
+async function removeUser(id) {
   const u = S.roles.find(r => r.id === id);
   if (!u || !role().admin) return;
   if (id === meId()) return toast('Sie können sich nicht selbst löschen');
@@ -1773,7 +1792,8 @@ function removeUser(id) {
     '• Bereits erfasste Zeiten bleiben erhalten und erscheinen weiter in den Berichten.',
     ...(u.roles.includes('admin') ? ['• Achtung: Diese Person ist Administrator.'] : []),
     ...(leads.length ? [`• Achtung: Projektleiter bei ${leads.map(p => p.name).join(', ')}. Dort danach bitte eine neue Projektleitung eintragen.`] : [])].join('\n');
-  if (!confirm(msg)) return;
+  if (!(await ask(msg, { ok: 'Löschen', danger: true }))) return;
+  if (!S.roles.some(r => r.id === id)) return; // inzwischen schon weg
   S.roles = S.roles.filter(r => r.id !== id);
   S.projects.forEach(p => {
     if (p.memberIds?.includes(id)) p.memberIds = p.memberIds.filter(x => x !== id);
@@ -1876,11 +1896,11 @@ function exportJSON() {
 function importJSON(file) {
   if (!file) return;
   const r = new FileReader();
-  r.onload = () => {
+  r.onload = async () => {
     try {
       const d = JSON.parse(r.result);
       if (!Array.isArray(d.entries) || !Array.isArray(d.projects)) throw new Error('Keine gültige Sicherungsdatei');
-      if (!confirm(`Sicherung mit ${d.entries.length} Einträgen importieren? Die aktuellen Daten werden ersetzt.`)) return;
+      if (!(await ask(`Sicherung mit ${d.entries.length} Einträgen importieren? Die aktuellen Daten werden ersetzt.`, { ok: 'Importieren', danger: true }))) return;
       const def = defaultState();
       S = { settings: Object.assign(def.settings, d.settings || {}), clients: d.clients || [], projects: d.projects, tags: d.tags || [], entries: d.entries, running: d.running || null };
       save(); render(); toast('Sicherung importiert');
@@ -1889,8 +1909,8 @@ function importJSON(file) {
   r.readAsText(file);
 }
 
-function loadDemo() {
-  if (S.entries.length && !confirm('Demodaten zu den vorhandenen Daten hinzufügen?')) return;
+async function loadDemo() {
+  if (S.entries.length && !(await ask('Demodaten zu den vorhandenen Daten hinzufügen?', { ok: 'Hinzufügen' }))) return;
   const c1 = { id: uid(), name: 'Muster Immobilien GmbH' }, c2 = { id: uid(), name: 'Stadtwerke Beispielstadt' };
   const t1 = { id: uid(), name: 'Vor-Ort' }, t2 = { id: uid(), name: 'Besprechung' }, t3 = { id: uid(), name: 'Dokumentation' };
   const ps = [
@@ -1931,7 +1951,7 @@ const ACTIONS = {
   'user-menu': el => openUserMenu(el),
   'start': () => startTimer(UI.draft),
   'stop': () => stopTimer(),
-  'discard': () => { if (confirm('Laufenden Timer verwerfen?')) { S.running = null; save(); render(); } },
+  'discard': async () => { if (await ask('Laufenden Timer verwerfen?', { ok: 'Verwerfen', danger: true })) { S.running = null; save(); render(); } },
   'add-manual': addManual,
   'set-mode': el => { S.settings.trackMode = el.dataset.mode; save(); render(); },
   'continue': el => { const e = entryStore().find(x => x.id === el.dataset.id); if (isLocked(e)) return lockedToast(); if (e) { startTimer(e); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
@@ -1957,21 +1977,24 @@ const ACTIONS = {
   'rep-clear': () => { Object.assign(UI.report, { userIds: [], clientIds: [], projectIds: [], tagIds: [], billOnly: false }); if (UI.report.groupBy === 'user') UI.report.groupBy = 'project'; render(); },
   'new-project': () => openProjectModal(null),
   'edit-project': el => openProjectModal(el.dataset.id),
-  'archive-project': el => {
+  'archive-project': async el => {
     const p = proj(el.dataset.id);
-    if (!canEditProject(p)) return;
+    if (!p || !canEditProject(p)) return;
     const msg = p.archived
       ? `Projekt „${p.name}“ wieder öffnen?\n\nEs erscheint wieder in der Auswahl, und auf das Projekt können wieder Zeiten erfasst werden.`
       : `Projekt „${p.name}“ abschließen?\n\n• Das Projekt wird archiviert und verschwindet aus der Auswahl.\n• Es können keine Zeiten mehr darauf erfasst oder geändert werden.\n• Alle Zeiten bleiben in den Berichten erhalten.\n\nWieder öffnen ist jederzeit möglich.`;
-    if (!confirm(msg)) return;
-    p.archived = !p.archived; save(); render();
-    toast(p.archived ? 'Projekt abgeschlossen und archiviert' : 'Projekt wieder geöffnet');
+    if (!(await ask(msg, { ok: p.archived ? 'Wieder öffnen' : 'Abschließen' }))) return;
+    const cur = proj(p.id); if (!cur) return; // Projekt kann inzwischen durch den Abgleich ersetzt worden sein
+    cur.archived = !cur.archived; save(); render();
+    toast(cur.archived ? 'Projekt abgeschlossen und archiviert' : 'Projekt wieder geöffnet');
   },
-  'delete-project': el => {
-    const p = proj(el.dataset.id), n = S.entries.filter(e => e.projectId === p.id).length;
+  'delete-project': async el => {
+    const p = proj(el.dataset.id);
+    if (!p) return;
+    const n = S.entries.filter(e => e.projectId === p.id).length;
     if (cloudOn() && !role().admin) return; // löschen nur Administratoren
-    if (!confirm(`Projekt „${p.name}“ löschen?${n ? `\n${n} Einträge bleiben erhalten, verlieren aber die Projektzuordnung.` : ''}`)) return;
-    S.projects = S.projects.filter(x => x !== p);
+    if (!(await ask(`Projekt „${p.name}“ löschen?${n ? `\n${n} Einträge bleiben erhalten, verlieren aber die Projektzuordnung.` : ''}`, { ok: 'Löschen', danger: true }))) return;
+    S.projects = S.projects.filter(x => x.id !== p.id); // nach der Rückfrage per ID (der Abgleich kann das Objekt ersetzt haben)
     S.entries.forEach(e => { if (e.projectId === p.id) e.projectId = null; });
     if (S.running?.projectId === p.id) S.running.projectId = null;
     save(); render();
@@ -1980,9 +2003,9 @@ const ACTIONS = {
     const x = S[el.dataset.kind].find(i => i.id === el.dataset.id);
     promptModal(el.dataset.kind === 'clients' ? 'Kunden umbenennen' : 'Tag umbenennen', x.name, v => { x.name = v; save(); render(); });
   },
-  'delete-item': el => {
+  'delete-item': async el => {
     const kind = el.dataset.kind, id = el.dataset.id, x = S[kind].find(i => i.id === id);
-    if (!confirm(`„${x.name}“ löschen?`)) return;
+    if (!x || !(await ask(`„${x.name}“ löschen?`, { ok: 'Löschen', danger: true }))) return;
     S[kind] = S[kind].filter(i => i.id !== id);
     if (kind === 'clients') S.projects.forEach(p => { if (p.clientId === id) p.clientId = null; });
     else [...S.entries, S.running, UI.draft].forEach(e => { if (e) e.tagIds = e.tagIds.filter(t => t !== id); });
@@ -2009,11 +2032,11 @@ const ACTIONS = {
   'cloud-sync': () => Cloud.sync(),
   'cloud-status': () => window.APP_UPDATE ? updateNow() : Cloud.statusClick(),
   'team-refresh': () => { Cloud.refreshTeam(); render(); },
-  'func-del': el => {
+  'func-del': async el => {
     const fn = (S.functions || []).find(x => x.id === el.dataset.id);
     if (!fn) return;
     const inP = S.projects.filter(p => projFuncs(p).some(x => x.id === fn.id) || (p.funcIds || []).includes(fn.id)).length;
-    if (!confirm(`Funktion „${fn.name}“ löschen?${inP ? `\n\nSie ist bei ${inP} Projekt(en) eingetragen. Diese Sätze entfallen; bisherige Einträge werden mit dem Satz des Projekts weiter berechnet.` : ''}`)) return;
+    if (!(await ask(`Funktion „${fn.name}“ löschen?${inP ? `\n\nSie ist bei ${inP} Projekt(en) eingetragen. Diese Sätze entfallen; bisherige Einträge werden mit dem Satz des Projekts weiter berechnet.` : ''}`, { ok: 'Löschen', danger: true }))) return;
     S.functions = S.functions.filter(x => x.id !== fn.id);
     S.projects.forEach(p => { if (p.funcs) p.funcs = p.funcs.filter(x => x.id !== fn.id); if (p.funcIds) p.funcIds = p.funcIds.filter(x => x !== fn.id); });
     save(); render(); toast('Funktion gelöscht');
@@ -2027,8 +2050,8 @@ const ACTIONS = {
   'export-json': exportJSON,
   'import-json': () => $('#import-file').click(),
   'load-demo': loadDemo,
-  'reset-all': () => {
-    if (!confirm('Wirklich ALLE Daten auf diesem Gerät löschen? Vorher eine Sicherung exportieren!')) return;
+  'reset-all': async () => {
+    if (!(await ask('Wirklich ALLE Daten auf diesem Gerät löschen? Vorher eine Sicherung exportieren!', { ok: 'Alles löschen', danger: true }))) return;
     S = defaultState(); save(); render(); toast('Alle Daten gelöscht');
   }
 };
