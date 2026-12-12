@@ -1,11 +1,17 @@
 # Zeiterfassung – Änderungsprotokoll
 
-Aktuelles Release: **1.21.1** vom 02.12.2026
+Aktuelles Release: **1.22.0** vom 08.12.2026
 
 Nummerierung: *Hauptversion.Funktion.Korrektur*. Neue Funktionen erhöhen die mittlere Zahl, reine Korrekturen die letzte.
 Die gleiche Liste ist in der App unter **Einstellungen → Über diese App → Änderungsprotokoll anzeigen** zu sehen (Quelle: `version.js`).
 
 ---
+
+## 1.22.0 – 08.12.2026 – Schutz vor versehentlichem Überschreiben
+- Bearbeiten-Dialog mit Hinweiszeile; bei geänderter Zeit, Projekt oder Kommentar Rückfrage „Abbrechen / Als neuen Eintrag / Alten ersetzen“ (`ask` mit zweitem Weg `alt`).
+- Projektwechsel direkt in der Liste nur nach Rückfrage.
+- Warnung bei zeitlicher Überschneidung (`overlapOk`) beim Hinzufügen, Diktieren und Bearbeiten.
+- Geänderte Dateien: `app.js`, `dictate.js`, `styles.css`, `version.js`, `sw.js`, `CHANGELOG.md`
 
 ## 1.21.1 – 02.12.2026 – Abschließen und Löschen von Projekten funktioniert überall
 - Fehler: `window.confirm` wird von manchen Browsern unterdrückt und in Teams blockiert → Klick auf „Abschließen“/„Löschen“ ohne Wirkung. Neue Funktion `ask()` (eigenes Fenster, liegt über anderen Dialogen) ersetzt alle `confirm()`-Aufrufe in `app.js` und `cloud.js`.

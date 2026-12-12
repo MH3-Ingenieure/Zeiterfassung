@@ -483,11 +483,19 @@ function stopTimer(silent) {
   save();
   if (!silent) { render(); toast(`Eintrag gespeichert (${fmtClock(dur(e))})`); }
 }
+// Schutz vor versehentlichem Doppelt-Erfassen: Hinweis, wenn sich die Zeit mit vorhandenen Einträgen überschneidet
+const entryText = x => `${fmtD(x.start)} ${fmtTime(x.start)}–${fmtTime(x.end)}, ${proj(x.projectId)?.name || 'ohne Projekt'}`;
+async function overlapOk(ranges, skipId) {
+  const hits = entryStore().filter(x => x.id !== skipId && ranges.some(r => x.start < r.e && x.end > r.s)).sort((a, b) => a.start - b.start);
+  if (!hits.length) return true;
+  return ask(`Für diese Zeit ist schon etwas erfasst:\n\n${hits.slice(0, 5).map(x => '• ' + entryText(x)).join('\n')}${hits.length > 5 ? `\n… und ${hits.length - 5} weitere` : ''}\n\nTrotzdem speichern? Die vorhandenen Einträge bleiben unverändert.`, { ok: 'Trotzdem speichern' });
+}
 async function addManual() {
   const [s, e] = manualTimes();
   if (s == null) return toast('Bitte Beginn, Ende und Datum angeben');
   const d = UI.draft;
   if (!d.projectId && visibleProjects().some(p => !p.archived) && !(await ask('Kein Projekt gewählt. Eintrag trotzdem ohne Projekt speichern?', { ok: 'Ohne Projekt speichern' }))) return;
+  if (!(await overlapOk([{ s, e }]))) return;
   fixFunc(d);
   entryStore().push({ id: uid(), description: d.description.trim(), projectId: d.projectId, tagIds: [...d.tagIds], billable: d.billable, funcId: d.billable ? d.funcId : '', start: s, end: e });
   // Projekt und Funktion bleiben für den nächsten Eintrag gewählt; Kommentar, Tags und Ende werden geleert
@@ -553,19 +561,19 @@ function closeModal() {
 }
 // Rückfrage als eigenes Fenster (Ersatz für window.confirm). Der Browser unterdrückt confirm() teils (z. B. nach „weitere Dialoge
 // verhindern“) und Teams blockiert es ganz – dann „passiert nichts“ beim Klick. Liegt über anderen Dialogen, ohne sie zu schließen.
-function ask(message, { ok = 'OK', danger = false } = {}) {
+function ask(message, { ok = 'OK', danger = false, alt = '' } = {}) { // Ergebnis: true, false oder 'alt' (zweiter Weg)
   return new Promise(resolve => {
     const root = document.createElement('div');
     root.className = 'confirm-root';
     root.innerHTML = `<div class="modal-backdrop"><div class="modal confirm-modal" role="alertdialog" aria-modal="true"><p class="confirm-text">${esc(message)}</p>
-      <div class="modal-actions"><span class="grow"></span><button class="btn ghost" data-r="0">Abbrechen</button><button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(ok)}</button></div></div></div>`;
+      <div class="modal-actions"><span class="grow"></span><button class="btn ghost" data-r="0">Abbrechen</button>${alt ? `<button class="btn primary" data-r="2">${esc(alt)}</button>` : ''}<button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(ok)}</button></div></div></div>`;
     document.body.appendChild(root);
     const key = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); done(false); } };
     const done = v => { document.removeEventListener('keydown', key, true); root.remove(); resolve(v); };
     document.addEventListener('keydown', key, true);
     root.addEventListener('click', ev => {
       const b = ev.target.closest('[data-r]');
-      if (b) done(b.dataset.r === '1'); else if (ev.target.classList.contains('modal-backdrop')) done(false);
+      if (b) done(b.dataset.r === '2' ? 'alt' : b.dataset.r === '1'); else if (ev.target.classList.contains('modal-backdrop')) done(false);
     });
     root.querySelector(danger ? '[data-r="0"]' : '[data-r="1"]').focus();
   });
@@ -596,8 +604,12 @@ function openProjectPicker(anchor, target) {
       }
       listEl.innerHTML = html;
     };
-    const choose = id => {
+    const choose = async id => {
       closePopover();
+      // Direkt in der Liste: Projekt eines vorhandenen Eintrags nur nach Rückfrage ersetzen
+      const cur = target !== 'timer' && target !== 'modal' ? targetObj(target) : null;
+      if (cur && (cur.projectId || null) !== (id || null)
+        && !(await ask(`Projekt des vorhandenen Eintrags ändern?\n\n• Eintrag: ${entryText(cur)}\n• Neues Projekt: ${proj(id)?.name || 'ohne Projekt'}`, { ok: 'Projekt ändern', danger: true }))) return;
       applyTarget(target, o => { o.projectId = id; const p = proj(id); if (p) o.billable = !!p.billable; fixFunc(o); });
     };
     listEl.addEventListener('click', ev => {
@@ -716,7 +728,9 @@ function openEntryModal(id) {
 }
 function renderEntryModal() {
   const d = UI.modalDraft;
+  const orig = entryStore().find(x => x.id === d.id);
   openModal(`<h2>Zeiteintrag bearbeiten</h2>
+    ${orig ? `<p class="edit-note">Sie ändern den vorhandenen Eintrag vom <b>${fmtD(orig.start)}, ${fmtTime(orig.start)}–${fmtTime(orig.end)}</b>. Eine neue Zeit erfassen Sie im Formular „Zeit eintragen“.</p>` : ''}
     <div class="field"><span>Projekt</span><button class="select-btn" data-action="pick-project" data-target="modal">${projLabel(d.projectId, 'Projekt wählen')}</button></div>
     <label class="field"><span>Kommentar – was genau wurde gemacht?</span><textarea id="md-desc" class="ef-comment" rows="4" placeholder="z. B. Begehung Heizraum mit Hausmeister, Mängel an Pumpe P2 aufgenommen">${esc(d.description)}</textarea></label>
     <div class="field"><span>Tags</span><button class="select-btn" data-action="pick-tags" data-target="modal">${tagsLabel(d.tagIds)}</button></div>
@@ -747,14 +761,31 @@ function renderEntryModal() {
     sync();
   });
 }
-function saveEntryModal() {
+async function saveEntryModal() {
   const d = UI.modalDraft, e = entryStore().find(x => x.id === d?.id);
   if (!e) return closeModal();
   const [s, en] = rangeFrom(d.date, d.startT, d.endT);
   if (s == null) return toast('Bitte Datum, Beginn und Ende angeben');
   fixFunc(d);
-  Object.assign(e, { description: d.description.trim(), projectId: d.projectId, tagIds: d.tagIds, billable: d.billable, funcId: d.billable ? d.funcId : '', start: s, end: en });
-  save(); closeModal(); render(); toast('Gespeichert');
+  const vals = { description: d.description.trim(), projectId: d.projectId, tagIds: d.tagIds, billable: d.billable, funcId: d.billable ? d.funcId : '', start: s, end: en };
+  // Wird ein vorhandener Eintrag wirklich überschrieben (Zeit, Projekt, Kommentar)? Dann vorher zeigen, was sich ändert.
+  const span = (a, b) => `${fmtD(a)} ${fmtTime(a)}–${fmtTime(b)}`, short = t => `„${t.length > 60 ? t.slice(0, 60) + ' …' : t}“`, pn = id => proj(id)?.name || 'ohne Projekt';
+  const timeChanged = span(e.start, e.end) !== span(s, en), changes = [];
+  if (timeChanged) changes.push(`• Zeit: ${span(e.start, e.end)} → ${span(s, en)}`);
+  if ((e.projectId || null) !== (vals.projectId || null)) changes.push(`• Projekt: ${pn(e.projectId)} → ${pn(vals.projectId)}`);
+  if (e.description && e.description !== vals.description) changes.push(`• Kommentar: ${short(e.description)} → ${vals.description ? short(vals.description) : 'leer'}`);
+  let asNew = false;
+  if (changes.length) {
+    const answer = await ask(`Sie ändern einen vorhandenen Eintrag:\n\n${changes.join('\n')}\n\nSoll der alte Eintrag ersetzt werden, oder soll ein neuer dazukommen?`, { ok: 'Alten ersetzen', alt: 'Als neuen Eintrag', danger: true });
+    if (!answer) return;
+    asNew = answer === 'alt';
+  }
+  if ((timeChanged || asNew) && !(await overlapOk([{ s, e: en }], asNew ? null : e.id))) return;
+  const cur = entryStore().find(x => x.id === d.id); // der Abgleich kann den Eintrag inzwischen ersetzt haben
+  if (asNew) entryStore().push({ id: uid(), ...vals, tagIds: [...vals.tagIds] });
+  else if (cur) Object.assign(cur, vals);
+  else { closeModal(); return toast('Dieser Eintrag existiert nicht mehr'); }
+  save(); closeModal(); render(); toast(asNew ? 'Als neuer Eintrag gespeichert – der alte bleibt' : 'Gespeichert');
 }
 
 function promptModal(title, value, cb) {

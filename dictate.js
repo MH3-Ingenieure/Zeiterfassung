@@ -554,9 +554,10 @@ function openDictate() {
     };
     mic.addEventListener('click', () => { if (session) session.stop(); else start(); });
     UI.onModalClose = () => session?.abort(); // Fenster zu (auch per Klick daneben) → Mikrofon aus
-    saveBtn.addEventListener('click', () => {
+    saveBtn.addEventListener('click', async () => {
       const vals = [...out.querySelectorAll('.dz-card')].map(readCard);
       if (!vals.length || vals.some(v => v.s == null || (!v.pid && needProj()))) return sum();
+      if (!(await overlapOk(vals.map(v => ({ s: v.s, e: v.e }))))) return;
       for (const v of vals) entryStore().push({ id: uid(), description: v.comment, projectId: v.pid, tagIds: v.tagIds, billable: !!proj(v.pid)?.billable, funcId: proj(v.pid)?.billable ? v.funcId : '', start: v.s, end: v.e });
       const asked = vals.filter(v => v.askedFunc).pop(); if (asked) S.settings.lastFuncId = asked.funcId; // Vorbelegung merken
       save(); closeModal(); render();

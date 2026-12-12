@@ -319,6 +319,7 @@ code { background: var(--surface-2); border: 1px solid var(--border); border-rad
 /* Rückfrage (ask): über allen anderen Fenstern und Menüs */
 .confirm-root .modal-backdrop { z-index: 75; }
 .confirm-modal { width: min(440px, 100%); }
+.edit-note { margin: -4px 0 14px; padding: 8px 12px; border-left: 4px solid var(--accent); background: var(--surface-2); font-size: 13px; line-height: 1.45; }
 .confirm-text { margin: 0; white-space: pre-line; line-height: 1.5; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw input { display: none; }

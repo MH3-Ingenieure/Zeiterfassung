@@ -5,10 +5,17 @@
    CHANGELOG.md und den Cache-Namen in sw.js mitziehen.
    Nummerierung: Hauptversion.Funktion.Korrektur (z. B. 1.9.1)
    ===================================================================== */
-const APP_VERSION = '1.21.1';
-const APP_RELEASE_DATE = '02.12.2026';
+const APP_VERSION = '1.22.0';
+const APP_RELEASE_DATE = '08.12.2026';
 
 const CHANGELOG = [
+  {
+    v: '1.22.0', date: '08.12.2026', title: 'Schutz vor versehentlichem Überschreiben', items: [
+      'Beim Bearbeiten steht oben, dass ein vorhandener Eintrag geändert wird. Ändern sich Zeit, Projekt oder Kommentar, zeigt eine Rückfrage alt und neu: „Abbrechen“, „Als neuen Eintrag“ (der alte bleibt) oder „Alten ersetzen“.',
+      'Wird das Projekt direkt in der Liste geändert, kommt vorher eine Rückfrage.',
+      'Überschneidet sich eine Zeit mit schon erfassten Einträgen (Hinzufügen, Diktieren, Bearbeiten), erscheint ein Hinweis. „Trotzdem speichern“ bleibt möglich.'
+    ]
+  },
   {
     v: '1.21.1', date: '02.12.2026', title: 'Abschließen und Löschen von Projekten funktioniert überall', items: [
       'Behoben: Bei manchen Browsern und in Teams passierte beim Klick auf „Abschließen“ oder „Löschen“ eines Projekts nichts, weil die Rückfrage vom Browser unterdrückt wurde.',
